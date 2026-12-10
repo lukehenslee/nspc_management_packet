@@ -13,3 +13,7 @@ temp_figs/
 # Automated task logs & Posit deployment metadata
 task_log.txt
 rsconnect/
+
+# Local data
+cache/
+data/data/ 
