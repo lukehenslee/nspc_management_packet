@@ -18,3 +18,5 @@ rsconnect/
 cache/
 data/data/ 
 data/ 
+.quarto/ 
+*.log 
