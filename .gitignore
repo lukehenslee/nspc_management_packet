@@ -1,12 +1,15 @@
-.Rproj.user
+# R & RStudio temporary files
+.Rproj.user/
 .Rhistory
 .RData
 .Ruserdata
-/.quarto/
-**/*.quarto_ipynb
-nspc_management_packet.html
-temp_figs
-nspc_management_packet.qmd
-.httr-oauth
-.DS_Store
-.quarto
+
+# Rendered Quarto output & temporary figures
+*.html
+*_files/
+*_cache/
+temp_figs/
+
+# Automated task logs & Posit deployment metadata
+task_log.txt
+rsconnect/
