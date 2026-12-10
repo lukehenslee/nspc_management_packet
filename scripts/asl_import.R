@@ -1,4 +1,4 @@
-asl <- read.csv('Q:/Salmon/NSPC management packet/data/nspc_asl.csv')
+asl <- read.csv('C:/Users/lhhenslee/Documents/nspc_management_packet/data/nspc_asl.csv')
 
 comm_asl <- asl %>% 
   subset(ASLProjectType == 'Commercial Catch') %>% 
