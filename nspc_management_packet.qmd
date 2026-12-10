@@ -1,11 +1,342 @@
 ---
-title: "nspc_management_packet"
+title: "Norton Sound-Port Clarence salmon management packet"
+subtitle: "Alaska Department of Fish and Game- Division of Commercial Fisheries- Nome, Alaska"
+date: now
+date-format: "MM-DD-YYYY HH:mm"
+format:
+  html:
+    embed-resources: true
+    page-layout: full
+    fig-width: 11
+    fig-height: 5.5
+    fig-format: png
+    fig-dpi: 150
+editor: visual
+toc: true
+toc-depth: 3
+link-external-newwindow: true 
 ---
 
-## Quarto
+```{css, echo=FALSE}
+/* 1. Pin District / Appendix H1 header at the very top */
+section.level1 > h1 {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  background-color: #ffffff;
+  margin-bottom: 0;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #dee2e6;
+}
 
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+/* 2. Pin Sub-section H2 header directly beneath H1 */
+section.level2 > h2 {
+  position: sticky;
+  top: 3.1rem;
+  z-index: 1020;
+  background-color: #ffffff;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid #dee2e6;
+}
+
+/* 3. Pin River H3 header directly beneath H2 (Escapement sections only) */
+h3.sticky-esc {
+  position: sticky;
+  top: 5.8rem;
+  z-index: 1015;
+  background-color: #ffffff;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #dee2e6;
+}
+
+/* 4. Pin .sticky-tabs bar directly beneath H2 (Commercial & Appendix B) */
+.sticky-tabs > .nav-tabs {
+  position: sticky;
+  top: 5.8rem;
+  z-index: 1010;
+  background-color: #ffffff;
+  border-bottom: 1px solid #dee2e6;
+  padding-top: 0.25rem;
+}
+
+/* 5. Pin Escapement species tabs directly beneath H3 river header */
+.sticky-esc-tabs > .nav-tabs {
+  position: sticky;
+  top: 8.2rem;
+  z-index: 1005;
+  background-color: #ffffff;
+  border-bottom: 1px solid #dee2e6;
+  padding-top: 0.25rem;
+}
+```
+
+
+
+```{=html}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const tocList = document.querySelector("#TOC > ul");
+  const docTitle = document.querySelector("h1.title");
+  if (tocList && docTitle) {
+    if (!docTitle.id) docTitle.id = "top-title";
+    const li = document.createElement("li");
+    li.innerHTML = `<a href="#${docTitle.id}" class="nav-link fw-bold">Top</a>`;
+    tocList.prepend(li);
+  }
+});
+</script>
+```
+
+This management packet pulls directly from files contained in local drives and contains preliminary data and confidential fisheries information. Please do not distribute outside the department
+
+Plots show current year data and species-specific parent years. See Appendix A for information on prominent age classes in NSPC.
+
+Historical data is used to calculate escapement and harvest metrics and the current year is not included in these calculations.
+
+For pink salmon, only even or odd year data is used to calculate escapement and harvest historical metrics depending on the current year. Norton Sound is generally an even-year dominant pink salmon system.
+
+R scripts used for data formatting and plotting can be found [here](https://github.com/lukehenslee/Management-packet/blob/master/nspc_management_packet.qmd).
 
 ```{r}
-1 + 1
+#| label: Setup & Metadata Chunk
+#| warning: false
+#| include: false
+
+unlink("temp_figs", recursive = TRUE)
+dir.create("temp_figs", showWarnings = FALSE)
+
+library(tidyverse)
+library(readxl)
+library(furrr)
+library(scales)
+library(RColorBrewer)
+library(gt)
+library(htmlwidgets)
+library(htmltools)
+
+yr <- 2026
+
+list.files("helpers", pattern = "\\.R$", full.names = TRUE) %>% walk(source)
+list.files("scripts", pattern = "\\.R$", full.names = TRUE) %>% walk(source)
+
+# Generate plot & table lists
+esc_plots        <- imap(esc_list, esc_plot)
+gt_tables        <- make_esc_tables(esc_list)
+daily_cpue_plots <- imap(comm_list, daily_cpue_plot)
+cum_cpue_plots   <- imap(comm_list, cum_cpue_plot)
+cum_harv_plots   <- imap(comm_list, cum_harv_plot)
+cum_hours_plots  <- imap(comm_list, cum_hours_plot)
+asl_plots        <- plot_asl_data(formatted_asl = formatted_asl)
+water_plots      <- plot_water_data(processed_data = processed_water_data, yr = yr)
+
+# Lookup maps
+esc_species <- list(
+  "King Salmon"    = "KING",
+  "Chum Salmon"    = "CHUM",
+  "Pink Salmon"    = "PINK",
+  "Sockeye Salmon" = c("SOCKEYE", "RED"), # Handles Ungalik_RED
+  "Coho Salmon"    = "COHO"
+)
+
+comm_species <- c(
+  "King Salmon"    = "KINGS",
+  "Chum Salmon"    = "CHUMS",
+  "Pink Salmon"    = "PINKS",
+  "Sockeye Salmon" = "REDS",
+  "Coho Salmon"    = "COHOS"
+)
+
+asl_species <- c("Chinook", "Chum", "Sockeye", "Coho")
+
+# Master district/river configuration
+districts <- list(
+  list(
+    title = "Port Clarence District",
+    esc_header = "Port Clarence Escapement",
+    rivers = list(list(id = "Pilgrim", label = "Pilgrim River weir")),
+    comm = NULL
+  ),
+  list(
+    title = "Subdistrict 1- Nome",
+    esc_header = "Nome Subdistrict Escapement",
+    rivers = list(
+      list(id = "Snake",    label = "Snake River weir"),
+      list(id = "Nome",     label = "Nome River weir"),
+      list(id = "Eldorado", label = "Eldorado River weir")
+    ),
+    comm = list(header = "Nome Subdistrict Commercial Harvest", id = "NOME")
+  ),
+  list(
+    title = "Subdistrict 2- Golovin",
+    esc_header = "Golovin Subdistrict Escapement",
+    rivers = list(list(id = "Niukluk", label = "Niukluk River tower")),
+    comm = list(header = "Golovin Subdistrict Commercial Harvest", id = "GOLOVIN")
+  ),
+  list(
+    title = "Subdistrict 3- Elim",
+    esc_header = "Elim Subdistrict Escapement",
+    rivers = list(list(id = "Kwiniuk", label = "Kwiniuk River tower")),
+    comm = list(header = "Elim Subdistrict Commercial Harvest", id = "ELIM")
+  ),
+  list(
+    title = "Subdistrict 4- Norton Bay",
+    esc_header = "Norton Bay Subdistrict Escapement",
+    rivers = list(list(id = "Ungalik", label = "Ungalik River tower")),
+    comm = list(header = "Norton Bay Subdistrict Commercial Harvest", id = "NORTBAY")
+  ),
+  list(
+    title = "Subdistrict 5- Shaktoolik",
+    esc_header = "Shaktoolik Subdistrict Escapement",
+    rivers = list(list(id = "Shaktoolik", label = "Shaktoolik River tower")),
+    comm = list(header = "Shaktoolik Subdistrict Commercial Harvest", id = "SHAK")
+  ),
+  list(
+    title = "Subdistrict 6- Unalakleet",
+    esc_header = "Unalakleet Subdistrict Escapement",
+    rivers = list(list(id = "North", label = "North River tower")),
+    comm = list(header = "Unalakleet Subdistrict Commercial Harvest", id = "UNK")
+  )
+)
+
+# Helper to embed ggplot with custom dimensions inside an asis loop
+dir.create("temp_figs", showWarnings = FALSE)
+
+print_sized_plot <- function(p, w = 11, h = 5.5) {
+  tmp <- tempfile(tmpdir = "temp_figs", fileext = ".png")
+  ggsave(tmp, plot = p, width = w, height = h, dpi = 150)
+  cat(sprintf("![](%s){width=100%%}\n\n", gsub("\\\\", "/", tmp)))
+}
+
+```
+
+```{r}
+#| label: Main Districts Loop
+#| echo: false
+#| warning: false
+#| results: asis
+
+# Register gt CSS dependencies
+htmltools::tagList(gt::gt(head(cars))) %>% invisible()
+
+for (dist in districts) {
+  cat(sprintf("# %s\n\n", dist$title))
+  
+  # Escapement tabsets
+  if (!is.null(dist$rivers)) {
+    cat(sprintf("## %s\n\n", dist$esc_header))
+    for (riv in dist$rivers) {
+     cat(sprintf("### %s {.sticky-esc}\n\n::: {.panel-tabset .sticky-esc-tabs}\n\n", riv$label))
+      for (sp_name in names(esc_species)) {
+        keys <- paste0(riv$id, "_", esc_species[[sp_name]])
+        key <- keys[keys %in% names(esc_plots)][1]
+        if (!is.na(key)) {
+          cat(sprintf("#### %s\n\n", sp_name))
+          print(esc_plots[[key]])
+          cat("\n\n")
+          if (!is.null(gt_tables[[key]])) {
+            cat("```{=html}\n")
+            cat(gt::as_raw_html(gt_tables[[key]], inline_css = FALSE))
+            cat("\n```\n\n")
+          }
+
+        }
+      }
+      cat(":::\n\n")
+    }
+  }
+  
+  # Commercial tabsets
+  if (!is.null(dist$comm)) {
+    cat(sprintf("## %s\n\n", dist$comm$header))
+    hrs_key <- paste0(dist$comm$id, "_CHUMS")
+    if (!is.null(cum_hours_plots[[hrs_key]])) {
+      print(cum_hours_plots[[hrs_key]])
+      cat("\n\n")
+    }
+    cat("::: {.panel-tabset .sticky-tabs}\n\n")
+    for (sp_name in names(comm_species)) {
+      key <- paste0(dist$comm$id, "_", comm_species[[sp_name]])
+      if (!is.null(daily_cpue_plots[[key]])) {
+        cat(sprintf("#### %s\n\n", sp_name))
+        print(daily_cpue_plots[[key]]); cat("\n\n")
+        print(cum_cpue_plots[[key]]);   cat("\n\n")
+        print(cum_harv_plots[[key]]);   cat("\n\n")
+      }
+    }
+    cat("\n:::\n\n")
+  }
+}
+
+
+```
+
+# Appendix A- ASL
+
+Since 1962, the department has collected `r asl_n` ASL samples from adult salmon in the Norton Sound-Port Clarence district.
+
+Included in this appendix are `r comm_asl_n` samples from commercial catch and `r esc_asl_n` samples from escapement projects. Other samples come from projects using selective gear types (i.e., test fisheries using gillnets) and are not included for analysis in this appendix.
+
+For clarity, only age classes making up \>5% of a species' total proportion is used for plotting.
+
+```{r}
+#| label: Appendix A Loop
+#| echo: false
+#| warning: false
+#| results: asis
+
+# --- APPENDIX A: ASL TABSETS ---
+asl_sections <- list(
+  list(title = "Appendix A1- Age classes of adult salmon in NSPC", slot = "species_pies",        w = 10,  h = 3.6),
+  list(title = "Appendix A2- Age class proportions by year",        slot = "species_bars",        w = 10,  h = 4.5),
+  list(title = "Appendix A3- Length by year",                       slot = "species_length_year", w = 9,   h = 5.0),
+  list(title = "Appendix A4- Length by sex",                        slot = "species_sex_length",  w = 9.5, h = 4.8),
+  list(title = "Appendix A5- Length by age class",                  slot = "species_age_length",  w = 7.5, h = 5.0)
+)
+
+for (sec in asl_sections) {
+  cat(sprintf("## %s\n\n::: {.panel-tabset .sticky-tabs}\n\n", sec$title))
+  for (sp in asl_species) {
+    p <- asl_plots[[sec$slot]][[sp]]
+    if (!is.null(p)) {
+      cat(sprintf("### %s Salmon\n\n", sp))
+      print_sized_plot(p, w = sec$w, h = sec$h)
+    }
+  }
+  cat(":::\n\n")
+}
+```
+
+# Appendix B- Water
+
+Water depth and temperature measurements have been recorded for most salmon monitoring projects in most years in the NSPC district. Although temperature has consistently been recorded in degrees Celsius, depth has been measured in centimeters, meters, inches, feet, and even tenths of feet.
+
+The formatting and transcription of this data has varied greatly, and there is no easy method for compiling the many years of data recorded in escapement files. Since 2012, data transcription and formatting has been largely consistent but earlier data likely exists elsewhere.
+
+Because water depth measurements have been recorded in various scales and meters have not been consistently placed in the same spot at salmon monitoring projects- data is not compared across years, but within years. Fluctuation plots compare deviations from within-season averages and CV plots compare variability in low versus high water depths.
+
+```{r}
+#| label: Appendix B Loop
+#| echo: false
+#| warning: false
+#| results: asis
+
+
+# --- APPENDIX B: WATER TABSETS ---
+
+for (dist in districts) {
+  if (is.null(dist$rivers)) next
+  cat(sprintf("## %s\n\n::: {.panel-tabset .sticky-tabs}\n\n", dist$title))
+  for (riv in dist$rivers) {
+    cat(sprintf("### %s\n\n", riv$label))
+    print(water_plots$fluctuation_mean[[riv$id]]); cat("\n\n")
+    print(water_plots$cv_mean[[riv$id]]);          cat("\n\n")
+    print(water_plots$temp[[riv$id]]); cat("\n\n")
+  }
+  cat(":::\n\n")
+}
+
 ```

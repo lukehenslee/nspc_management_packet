@@ -1,0 +1,12 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+/.quarto/
+**/*.quarto_ipynb
+nspc_management_packet.html
+temp_figs
+nspc_management_packet.qmd
+.httr-oauth
+.DS_Store
+.quarto
