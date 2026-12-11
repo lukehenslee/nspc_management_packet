@@ -129,8 +129,11 @@ esc_plot <- function(df, name) {
          caption = paste0('NOTE: Historical metrics from ', as.integer(df[1, 'n']), ' years of data.'),
          x = NULL,
          y = 'escapement') + 
+    
     scale_x_date(date_breaks = '5 days', date_labels = '%b %d', 
                  limits = as.Date(c(paste0(start), paste0(end)))) +
+    
+    scale_y_continuous(labels = scales::label_comma()) +
     
     # Themes and legend
     theme_minimal() +

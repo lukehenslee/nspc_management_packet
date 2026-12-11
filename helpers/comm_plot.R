@@ -274,6 +274,8 @@ cum_harv_plot <- function(df, name) {
     
     scale_x_date(date_breaks = '5 days', date_labels = '%b %d', 
                  limits = as.Date(c(paste0(start), paste0(end)))) +
+    
+    scale_y_continuous(labels = scales::label_comma()) +
   
   # Parent year data
   ## 2 year old fish

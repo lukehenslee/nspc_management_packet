@@ -118,12 +118,15 @@ library(htmltools)
 
 yr <- 2026
 
+# Set start date for the scrollable tables- default is Sys.Date()
+my_scroll_date <- Sys.Date()
+
 list.files("helpers", pattern = "\\.R$", full.names = TRUE) %>% walk(source)
 list.files("scripts", pattern = "\\.R$", full.names = TRUE) %>% walk(source)
 
 # Generate plot & table lists
 esc_plots        <- imap(esc_list, esc_plot)
-gt_tables        <- make_esc_tables(esc_list)
+gt_tables        <- make_esc_tables(esc_list, scroll_date = my_scroll_date)
 daily_cpue_plots <- imap(comm_list, daily_cpue_plot)
 cum_cpue_plots   <- imap(comm_list, cum_cpue_plot)
 cum_harv_plots   <- imap(comm_list, cum_harv_plot)
@@ -209,6 +212,9 @@ print_sized_plot <- function(p, w = 11, h = 5.5) {
   cat(sprintf("![](%s){width=100%%}\n\n", gsub("\\\\", "/", tmp)))
 }
 
+```
+```{r, echo=FALSE, results='asis'}
+cat(sprintf('<script>window.ESC_SCROLL_DATE = "%s";</script>\n', format(as.Date(my_scroll_date), "%b %d")))
 ```
 
 ```{r}
@@ -338,3 +344,54 @@ for (dist in districts) {
 }
 
 ```
+
+```{=html}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  function scrollTables() {
+    var now = new Date();
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var defaultDate = months[now.getMonth()] + " " + String(now.getDate()).padStart(2, "0");
+    var targetDate = (window.ESC_SCROLL_DATE || defaultDate).trim().replace(/\s+/g, " ");
+
+    document.querySelectorAll('div[id^="esc_tbl_"]').forEach(function(gtWrapper) {
+      var tbl = gtWrapper.querySelector("table.gt_table");
+      if (!tbl) return;
+
+      // gt puts the 400px scroll container on the direct child div inside div[id^="esc_tbl_"]
+      var scroller = tbl.parentElement;
+      while (scroller && scroller !== gtWrapper.parentElement) {
+        var style = window.getComputedStyle(scroller);
+        if (style.overflowY === "auto" || style.overflowY === "scroll") {
+          break;
+        }
+        scroller = scroller.parentElement;
+      }
+      if (!scroller) return;
+
+      // Skip hidden tabs (clientHeight === 0); shown.bs.tab will trigger this when opened
+      if (scroller.clientHeight === 0) return;
+
+      var thead = tbl.querySelector("thead");
+      var rows = tbl.querySelectorAll("tbody tr");
+
+      for (var i = 0; i < rows.length; i++) {
+        var dateCell = rows[i].querySelector("th, td");
+        if (dateCell && dateCell.textContent.trim().replace(/\s+/g, " ") === targetDate) {
+          var headerHeight = thead ? thead.offsetHeight : 0;
+          var rowTop = rows[i].getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+          scroller.scrollTop = rowTop - headerHeight;
+          return;
+        }
+      }
+    });
+  }
+
+  scrollTables();
+  window.addEventListener("load", scrollTables);
+  document.addEventListener("shown.bs.tab", scrollTables);
+  setTimeout(scrollTables, 300);
+});
+</script>
+```
+
